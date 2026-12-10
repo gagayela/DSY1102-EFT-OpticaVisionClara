@@ -7,7 +7,9 @@ import java.util.List;
 public class Cliente {
 
     private String rut;
-    private String nombreCompleto;
+    private String nombre;
+    private String apellidoP;
+    private String apellidoM;
     private String telefono;
     private String prevision;
     private List<VentaLente> ordenes;
@@ -18,9 +20,11 @@ public class Cliente {
         this.ordenes = new ArrayList<>();
     }
 
-    public Cliente(String rut, String nombreCompleto, String telefono, String prevision) {
+    public Cliente(String rut, String nombre,String apellidoP, String apellidoM, String telefono, String prevision) {
         setRut(rut);
-        setNombreCompleto(nombreCompleto);
+        setNombre(nombre);
+        setApellidoP(apellidoP);
+        setApellidoM(apellidoM);
         setTelefono(telefono);
         setPrevision(prevision);
         this.ordenes = new ArrayList<>();
@@ -51,15 +55,37 @@ public class Cliente {
         this.rut = rut.trim().replace(".", "").toUpperCase();
     }
 
-    public String getNombreCompleto() {
-        return nombreCompleto;
+    public String getNombre() {
+        return nombre;
     }
 
-    public void setNombreCompleto(String nombreCompleto) {
-        if (nombreCompleto == null || nombreCompleto.trim().isEmpty()) {
-            throw new IllegalArgumentException("El nombre completo es obligatorio.");
+    public void setNombre(String nombre) {
+        if (nombre == null || nombre.trim().isEmpty()) {
+            throw new IllegalArgumentException("El nombre es obligatorio.");
         }
-        this.nombreCompleto = nombreCompleto.trim();
+        this.nombre = nombre.trim();
+    }
+
+    public String getApellidoP() {
+        return apellidoP;
+    }
+
+    public void setApellidoP(String apellidoP) {
+        if (apellidoP == null || apellidoP.trim().isEmpty()) {
+            throw new IllegalArgumentException("El apellido paterno es obligatorio.");
+        }
+        this.apellidoP = apellidoP.trim();
+    }
+
+    public String getApellidoM() {
+        return apellidoM;
+    }
+
+    public void setApellidoM(String apellidoM) {
+        if (apellidoM == null || apellidoM.trim().isEmpty()) {
+            throw new IllegalArgumentException("El apellido materno es obligatorio.");
+        }
+        this.apellidoM = apellidoM.trim();
     }
 
     public String getTelefono() {
@@ -138,6 +164,6 @@ public class Cliente {
 
     @Override
     public String toString() {
-        return nombreCompleto + " (" + rut + ")";
+        return nombre + " (" + rut + ")";
     }
 }
