@@ -2,9 +2,6 @@ package com.example.opticavisionclara.modelo;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -17,34 +14,35 @@ public abstract class VentaLente implements IGarantizable {
     private String estado;
     private Cliente cliente;
 
-    private static final List<String> Marcas_Validadas = List.of("Rayban", "Oakley", "Vogue", "Harper");
-    private static final List<String> Estados_Validados = List.of("Ingresado", "En taller", "Listo para retiro", "Entregado");
-
-    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter
-            .ofPattern("dd/MM/uuuu")
-            .withResolverStyle(ResolverStyle.STRICT);
-
-    private static final LocalDate FECHA_MINIMA = LocalDate.of(2020, 1, 1);
-
-    public abstract int calcularPrecioTotal();
-
+    private static final List<String> MARCAS_VALIDAS = Arrays.asList("Rayban", "Oakley", "Vogue", "Harper");
+    private static final List<String> ESTADOS_VALIDOS = Arrays.asList(
+            "Ingresada",
+            "En taller",
+            "Lista para retiro",
+            "Entregada"
+    );
 
     public VentaLente() {
+        this.estado = "Ingresada";
     }
 
-    public VentaLente(String codigoVenta, String marca, String fechaVenta, int precioArmazon, String estado) {
+    public VentaLente(String codigoVenta, String marca, String fechaVenta, int precioArmazon, Cliente cliente) {
         setCodigoVenta(codigoVenta);
         setMarca(marca);
         setFechaVenta(fechaVenta);
         setPrecioArmazon(precioArmazon);
-        this.estado = "Ingresado";
+        setCliente(cliente);
+        this.estado = "Ingresada";
     }
 
+    public abstract int calcularPrecioTotal();
 
+    @Override
     public boolean verificarGarantia() {
         DateTimeFormatter formato = DateTimeFormatter.ofPattern("dd/MM/yyyy");
         LocalDate fechaCompra = LocalDate.parse(this.fechaVenta, formato);
-        return !LocalDate.now().isAfter(fechaCompra.plusMonths(12));
+        LocalDate fechaVencimiento = fechaCompra.plusMonths(12);
+        return !LocalDate.now().isAfter(fechaVencimiento);
     }
 
     public String getCodigoVenta() {
@@ -52,10 +50,14 @@ public abstract class VentaLente implements IGarantizable {
     }
 
     public void setCodigoVenta(String codigoVenta) {
-        if (codigoVenta == null || codigoVenta.isBlank()) {
-            throw new IllegalArgumentException("El código no puede estar vacío.");
+        // Evita modificar el código una vez asignado (inmutable)
+        if (this.codigoVenta != null) {
+            throw new IllegalArgumentException("El código de venta no se puede modificar una vez registrado.");
         }
-        this.codigoVenta = codigoVenta.trim();
+        if (codigoVenta == null || codigoVenta.trim().isEmpty()) {
+            throw new IllegalArgumentException("El código de venta no puede estar vacío.");
+        }
+        this.codigoVenta = codigoVenta.trim().toUpperCase();
     }
 
     public String getMarca() {
@@ -63,7 +65,7 @@ public abstract class VentaLente implements IGarantizable {
     }
 
     public void setMarca(String marca) {
-        if (marca == null || !Marcas_Validadas.contains(marca.trim())) {
+        if (marca == null || !MARCAS_VALIDAS.contains(marca.trim())) {
             throw new IllegalArgumentException("Marca inválida. Debe ser: Rayban, Oakley, Vogue o Harper.");
         }
         this.marca = marca.trim();
@@ -74,8 +76,7 @@ public abstract class VentaLente implements IGarantizable {
     }
 
     public void setFechaVenta(String fechaVenta) {
-
-        if (fechaVenta == null || fechaVenta.isBlank()) {
+        if (fechaVenta == null || fechaVenta.trim().isEmpty()) {
             throw new IllegalArgumentException("La fecha no puede estar vacía.");
         }
 
@@ -99,9 +100,8 @@ public abstract class VentaLente implements IGarantizable {
     }
 
     public void setPrecioArmazon(int precioArmazon) {
-
         if (precioArmazon <= 0) {
-            throw new IllegalArgumentException("El precio no puede ser menor o igual a 0.");
+            throw new IllegalArgumentException("El precio del armazón debe ser mayor a 0.");
         }
         this.precioArmazon = precioArmazon;
     }
@@ -111,24 +111,28 @@ public abstract class VentaLente implements IGarantizable {
     }
 
     public void setEstado(String estado) {
-        if (estado == null || ! Estados_Validados.contains(estado.trim())) {
-            throw new IllegalArgumentException(
-                    "Estado inválido. Debe ser: Ingresada, En taller, Lista para retiro o Entregada."
-            );
+        if (estado == null || !ESTADOS_VALIDOS.contains(estado.trim())) {
+            throw new IllegalArgumentException("Estado inválido. Debe ser: Ingresada, En taller, Lista para retiro o Entregada.");
         }
-
+        if ("Entregada".equals(this.estado) && !estado.trim().equals("Entregada")) {
+            throw new IllegalArgumentException("Una orden entregada no puede cambiar de estado.");
+        }
         this.estado = estado.trim();
     }
-
 
     public Cliente getCliente() {
         return cliente;
     }
 
     public void setCliente(Cliente cliente) {
-       if (cliente == null) {
-           throw new IllegalArgumentException("La venta debe estar asociada a un cliente.");
-       }
-       this.cliente = cliente;
+        if (cliente == null) {
+            throw new IllegalArgumentException("La venta debe estar asociada a un cliente.");
+        }
+        this.cliente = cliente;
+    }
+
+    @Override
+    public String toString() {
+        return codigoVenta + " - " + marca + " (" + estado + ") - Total: $" + calcularPrecioTotal();
     }
 }

@@ -1,5 +1,7 @@
 package com.example.opticavisionclara.modelo;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 public class Cliente {
@@ -8,15 +10,34 @@ public class Cliente {
     private String nombreCompleto;
     private String telefono;
     private String prevision;
+    private List<VentaLente> ordenes;
 
-    private static final List<String> PREVISIONES_VALIDAS = List.of("Fonasa", "Isapre", "Particular");
+    private static final List<String> PREVISIONES_VALIDAS = Arrays.asList("Fonasa", "Isapre", "Particular");
 
+    public Cliente() {
+        this.ordenes = new ArrayList<>();
+    }
 
     public Cliente(String rut, String nombreCompleto, String telefono, String prevision) {
         setRut(rut);
         setNombreCompleto(nombreCompleto);
         setTelefono(telefono);
         setPrevision(prevision);
+        this.ordenes = new ArrayList<>();
+    }
+
+    public void agregarOrden(VentaLente orden) {
+        if (orden == null) {
+            throw new IllegalArgumentException("La orden no puede ser nula.");
+        }
+        if (this.ordenes.size() >= 3) {
+            throw new IllegalArgumentException("El cliente ya tiene el máximo de 3 órdenes asociadas.");
+        }
+        this.ordenes.add(orden);
+    }
+
+    public List<VentaLente> getOrdenes() {
+        return ordenes;
     }
 
     public String getRut() {
@@ -25,9 +46,9 @@ public class Cliente {
 
     public void setRut(String rut) {
         if (rut == null || !validarRutChileno(rut)) {
-            throw new IllegalArgumentException("El RUT ingresado no tiene un formato chileno válido.");
+            throw new IllegalArgumentException("El RUT ingresado no es válido.");
         }
-        this.rut = rut.trim().toUpperCase();
+        this.rut = rut.trim().replace(".", "").toUpperCase();
     }
 
     public String getNombreCompleto() {
@@ -35,8 +56,8 @@ public class Cliente {
     }
 
     public void setNombreCompleto(String nombreCompleto) {
-        if (nombreCompleto == null || nombreCompleto.isBlank()) {
-            throw new IllegalArgumentException("El nombre completo es obligatorio y no puede estar vacío.");
+        if (nombreCompleto == null || nombreCompleto.trim().isEmpty()) {
+            throw new IllegalArgumentException("El nombre completo es obligatorio.");
         }
         this.nombreCompleto = nombreCompleto.trim();
     }
@@ -46,8 +67,8 @@ public class Cliente {
     }
 
     public void setTelefono(String telefono) {
-        if (telefono == null || !telefono.trim().matches("\\d{9}")) {
-            throw new IllegalArgumentException("El teléfono debe contener exactamente 9 dígitos numéricos.");
+        if (telefono == null || telefono.trim().length() != 9 || !esSoloNumeros(telefono.trim())) {
+            throw new IllegalArgumentException("El teléfono debe tener exactamente 9 dígitos numéricos.");
         }
         this.telefono = telefono.trim();
     }
@@ -63,28 +84,60 @@ public class Cliente {
         this.prevision = prevision.trim();
     }
 
-    // Validación estándar de RUT chileno (acepta con o sin puntos, con guion)
-    private boolean validarRutChileno(String rut) {
-        String rutLimpio = rut.trim().replace(".", "").toUpperCase();
-        if (!rutLimpio.matches("^\\d{7,8}-[0-9K]$")) {
-            return false;
+    private boolean esSoloNumeros(String texto) {
+        for (int i = 0; i < texto.length(); i++) {
+            if (!Character.isDigit(texto.charAt(i))) {
+                return false;
+            }
         }
-        String[] partes = rutLimpio.split("-");
-        int cuerpo = Integer.parseInt(partes[0]);
-        char dvIngresado = partes[1].charAt(0);
-
-        int m = 0, s = 1;
-        for (; cuerpo != 0; cuerpo /= 10) {
-            s = (s + cuerpo % 10 * (9 - m++ % 6)) % 11;
-        }
-        char dvCalculado = (char) (s != 0 ? s + 47 : 75);
-        return dvIngresado == dvCalculado;
+        return true;
     }
 
+    private boolean validarRutChileno(String rut) {
+        String limpio = rut.trim().replace(".", "").toUpperCase();
+        if (!limpio.contains("-")) {
+            return false;
+        }
 
+        String[] partes = limpio.split("-");
+        if (partes.length != 2) {
+            return false;
+        }
 
+        String cuerpo = partes[0];
+        String dv = partes[1];
 
+        if (cuerpo.length() < 7 || cuerpo.length() > 8 || !esSoloNumeros(cuerpo) || dv.length() != 1) {
+            return false;
+        }
 
+        int suma = 0;
+        int multiplicador = 2;
 
+        for (int i = cuerpo.length() - 1; i >= 0; i--) {
+            int digito = Character.getNumericValue(cuerpo.charAt(i));
+            suma += digito * multiplicador;
+            multiplicador++;
+            if (multiplicador > 7) {
+                multiplicador = 2;
+            }
+        }
 
+        int resto = 11 - (suma % 11);
+        String dvEsperado;
+        if (resto == 11) {
+            dvEsperado = "0";
+        } else if (resto == 10) {
+            dvEsperado = "K";
+        } else {
+            dvEsperado = String.valueOf(resto);
+        }
+
+        return dv.equals(dvEsperado);
+    }
+
+    @Override
+    public String toString() {
+        return nombreCompleto + " (" + rut + ")";
+    }
 }
