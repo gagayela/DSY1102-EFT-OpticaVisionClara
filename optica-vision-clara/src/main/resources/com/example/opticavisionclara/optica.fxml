@@ -192,7 +192,7 @@
             <Font name="Dubai Medium" size="16.0" />
          </font>
       </Label>
-      <Button fx:id="botonBuscar" layoutX="197.0" layoutY="727.0" mnemonicParsing="false" text="Buscar" />
+      <Button fx:id="botonBuscar" layoutX="197.0" layoutY="727.0" mnemonicParsing="false" onAction="#verificarGarantia" text="Buscar" />
       <Label layoutX="50.0" layoutY="771.0" text="Resultado: " textFill="#9a9a9a">
          <font>
             <Font name="Dubai Medium" size="14.0" />
@@ -243,7 +243,7 @@
             <Font name="Dubai Medium" size="20.0" />
          </font>
       </Label>
-      <Button fx:id="botonEditar" layoutX="1232.0" layoutY="900.0" mnemonicParsing="false" onAction="#actualizar" text="Editar" />
+      <Button fx:id="botonEditar" layoutX="1232.0" layoutY="900.0" mnemonicParsing="false" onAction="#editarVenta" text="Editar" />
       <Label layoutX="635.0" layoutY="610.0" prefHeight="29.0" prefWidth="209.0" text="Taller -Lente Óptico: 0/10 cupos">
          <font>
             <Font name="Dubai Medium" size="14.0" />
