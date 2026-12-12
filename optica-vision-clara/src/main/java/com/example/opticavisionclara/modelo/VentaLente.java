@@ -37,6 +37,14 @@ public abstract class VentaLente implements IGarantizable {
 
     public abstract int calcularPrecioTotal();
 
+    public int calcularPrecioTotal(int descuentoPorcentaje) {
+        if (descuentoPorcentaje < 0 || descuentoPorcentaje > 100) {
+            throw new IllegalArgumentException("El descuento debe estar entre 0% y 100%.");
+        }
+        int total = calcularPrecioTotal();
+        return total - (total * descuentoPorcentaje / 100);
+    }
+
     @Override
     public boolean verificarGarantia() {
         DateTimeFormatter formato = DateTimeFormatter.ofPattern("dd/MM/yyyy");

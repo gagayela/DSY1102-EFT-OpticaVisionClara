@@ -494,7 +494,7 @@ public class OpticaController {
         }
     }
 
-    // --------- Mensajes ---------
+
     private void mostrarExito(String mensaje) {
         mostrarMensaje(mensaje, "#eef5ec", "#a9cfa1", "#1e4620");
     }

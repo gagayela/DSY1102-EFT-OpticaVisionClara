@@ -1,13 +1,13 @@
 package com.example.opticavisionclara.dao;
 
-import com.example.opticavisionclara.ConnectionDB.ConnectionDB;
+import com.example.opticavisionclara.conexion.ConnectionDB;
 import com.example.opticavisionclara.modelo.Cliente;
 import com.example.opticavisionclara.modelo.LenteOptico;
 import com.example.opticavisionclara.modelo.LenteSol;
 import com.example.opticavisionclara.modelo.VentaLente;
 
 import java.sql.*;
-import java.util.ArrayList;             `
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
