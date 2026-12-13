@@ -14,7 +14,7 @@ public abstract class VentaLente implements IGarantizable {
     private String estado;
     private Cliente cliente;
 
-    private static final List<String> MARCAS_VALIDAS = Arrays.asList("Rayban", "Oakley", "Vogue", "Harper");
+    private static final List<String> MARCAS_VALIDAS = Arrays.asList("Ray-Ban", "Oakley", "Vogue", "Harper");
     private static final List<String> ESTADOS_VALIDOS = Arrays.asList(
             "Ingresada",
             "En taller",

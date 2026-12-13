@@ -35,7 +35,7 @@ public class OpticaController {
     @FXML private TextField txtFechaVenta;
     @FXML private CheckBox checkOptico;
     @FXML private CheckBox checkSol;
-    @FXML private TextField txtRutVerficar;
+    @FXML private TextField txtRutVerificar;
     @FXML private TextField txtCodigoVerificar;
     @FXML private Button botonBuscar;
     @FXML private TextField txtGraduacionOpti;
@@ -70,6 +70,8 @@ public class OpticaController {
     @FXML private Label mostrarMensaje;
     @FXML private ComboBox<String> comboTinte;
     @FXML private Label lblGarantia;
+    @FXML private Label lblCuposSol;
+    @FXML private Label lblCuposOptico;
 
     private VentaLente ventaEnEdicion = null;
     private ObservableList<VentaLente> listaVentas = FXCollections.observableArrayList();
@@ -304,7 +306,7 @@ public class OpticaController {
 
     @FXML
     private void verificarGarantia() {
-        String rutBuscado = txtRutVerficar.getText().trim().replace(".", "").toUpperCase();
+        String rutBuscado = txtRutVerificar.getText().trim().replace(".", "").toUpperCase();
         String codigoBuscado = txtCodigoVerificar.getText().trim().toUpperCase();
 
         if (rutBuscado.isEmpty() || codigoBuscado.isEmpty()) {
@@ -356,6 +358,19 @@ public class OpticaController {
             listaVentas.clear();
             mostrarError("Error al leer la información: " + e.getMessage());
         }
+        actualizarContadoresTaller(listaVentas);
+    }
+
+    private void actualizarContadoresTaller(List<VentaLente> ventas) {
+        long enTallerOptico = ventas.stream()
+                .filter(v -> v instanceof LenteOptico && "En taller".equalsIgnoreCase(v.getEstado()))
+                .count();
+        long enTallerSol = ventas.stream()
+                .filter(v -> v instanceof LenteSol && "En taller".equalsIgnoreCase(v.getEstado()))
+                .count();
+
+        lblCuposOptico.setText("Taller - Lente Óptico: " + enTallerOptico + "/10 cupos");
+        lblCuposSol.setText("Taller - Lente Sol: " + enTallerSol + "/8 cupos");
     }
 
     @FXML
@@ -397,6 +412,9 @@ public class OpticaController {
         botonRegistrarVenta.setText("Registrar Venta");
         actualizarPanelDinamico();
         tablaHistorial.getSelectionModel().clearSelection();
+        txtRutVerificar.clear();
+        txtCodigoVerificar.clear();
+        lblGarantia.setText("");
     }
 
     private VentaLente crearDesdeFormulario() {
