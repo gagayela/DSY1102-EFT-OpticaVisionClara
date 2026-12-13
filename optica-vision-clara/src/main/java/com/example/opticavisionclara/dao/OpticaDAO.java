@@ -7,11 +7,15 @@ import com.example.opticavisionclara.modelo.LenteSol;
 import com.example.opticavisionclara.modelo.VentaLente;
 
 import java.sql.*;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 public class OpticaDAO implements IVentaDAO {
+
+    private static final DateTimeFormatter FORMATO_UI = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private void guardarOActualizarCliente(Connection conn, Cliente c) throws SQLException {
         String sql = """
@@ -33,6 +37,18 @@ public class OpticaDAO implements IVentaDAO {
             ps.setString(6, c.getPrevision());
             ps.executeUpdate();
         }
+    }
+
+    private Date convertirFechaASql(String fechaTexto) {
+        if (fechaTexto != null && fechaTexto.contains("/")) {
+            return Date.valueOf(LocalDate.parse(fechaTexto, FORMATO_UI));
+        }
+        return Date.valueOf(fechaTexto);
+    }
+
+    private String convertirFechaAUI(Date fechaSql) {
+        if (fechaSql == null) return "";
+        return fechaSql.toLocalDate().format(FORMATO_UI);
     }
 
     @Override
@@ -57,13 +73,19 @@ public class OpticaDAO implements IVentaDAO {
 
     @Override
     public boolean insertar(VentaLente venta) throws SQLException {
-        String sql = """
-                INSERT INTO venta_lente (
-                    codigo_venta, tipo_lente, marca, fecha_venta, precio_armazon, estado,
-                    rut_cliente, tratamientos, graduacion_esferica, tipo_enfoque,
-                    con_graduacion_medica, tinte_cristal
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        String sqlVenta = """
+                INSERT INTO venta_lente (codigo_venta, tipo_lente, marca, fecha_venta, precio_armazon, estado, rut_cliente)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """;
+        String sqlOptico = """
+                INSERT INTO lente_optico (codigo_venta, graduacion_esferica, tipo_enfoque, tratamientos)
+                VALUES (?, ?, ?, ?)
+                """;
+        String sqlSol = """
+                INSERT INTO lente_sol (codigo_venta, tratamientos, con_graduacion_medica, tinte_cristal, graduacion_esferica, tipo_enfoque)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """;
+
         Connection conn = null;
         try {
             conn = ConnectionDB.obtenerConexion();
@@ -72,36 +94,41 @@ public class OpticaDAO implements IVentaDAO {
             guardarOActualizarCliente(conn, venta.getCliente());
 
             int filasAfectadas;
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            try (PreparedStatement ps = conn.prepareStatement(sqlVenta)) {
                 ps.setString(1, venta.getCodigoVenta());
+                ps.setString(2, (venta instanceof LenteOptico) ? "OPTICO" : "SOL");
                 ps.setString(3, venta.getMarca());
-                ps.setString(4, venta.getFechaVenta());
+                ps.setDate(4, convertirFechaASql(venta.getFechaVenta()));
                 ps.setInt(5, venta.getPrecioArmazon());
                 ps.setString(6, venta.getEstado());
                 ps.setString(7, venta.getCliente().getRut());
-
-                if (venta instanceof LenteOptico optico) {
-                    ps.setString(2, "OPTICO");
-                    ps.setString(8, unirTratamientos(optico.getTratamientosOpticos()));
-                    ps.setDouble(9, optico.getGraduacionEsferica());
-                    ps.setString(10, optico.getTipoEnfoque());
-                    ps.setNull(11, Types.BOOLEAN);
-                    ps.setNull(12, Types.VARCHAR);
-                } else if (venta instanceof LenteSol sol) {
-                    ps.setString(2, "SOL");
-                    ps.setString(8, unirTratamientos(sol.getTratamientos()));
-                    ps.setBoolean(11, sol.isConGraduacionMedica());
-                    if (sol.isConGraduacionMedica()) {
-                        ps.setDouble(9, sol.getGraduacionEsferica());
-                        ps.setString(10, sol.getTipoEnfoque());
-                        ps.setString(12, sol.getTinteCristal());
-                    } else {
-                        ps.setNull(9, Types.DOUBLE);
-                        ps.setNull(10, Types.VARCHAR);
-                        ps.setNull(12, Types.VARCHAR);
-                    }
-                }
                 filasAfectadas = ps.executeUpdate();
+            }
+
+            if (venta instanceof LenteOptico optico) {
+                try (PreparedStatement ps = conn.prepareStatement(sqlOptico)) {
+                    ps.setString(1, optico.getCodigoVenta());
+                    ps.setDouble(2, optico.getGraduacionEsferica());
+                    ps.setString(3, optico.getTipoEnfoque());
+                    ps.setString(4, unirTratamientos(optico.getTratamientosOpticos()));
+                    ps.executeUpdate();
+                }
+            } else if (venta instanceof LenteSol sol) {
+                try (PreparedStatement ps = conn.prepareStatement(sqlSol)) {
+                    ps.setString(1, sol.getCodigoVenta());
+                    ps.setString(2, unirTratamientos(sol.getTratamientos()));
+                    ps.setBoolean(3, sol.isConGraduacionMedica());
+                    if (sol.isConGraduacionMedica()) {
+                        ps.setString(4, sol.getTinteCristal());
+                        ps.setDouble(5, sol.getGraduacionEsferica());
+                        ps.setString(6, sol.getTipoEnfoque());
+                    } else {
+                        ps.setNull(4, Types.VARCHAR);
+                        ps.setNull(5, Types.DECIMAL);
+                        ps.setNull(6, Types.VARCHAR);
+                    }
+                    ps.executeUpdate();
+                }
             }
 
             conn.commit();
@@ -116,13 +143,30 @@ public class OpticaDAO implements IVentaDAO {
 
     @Override
     public boolean actualizar(VentaLente venta) throws SQLException {
-        String sql = """
-                UPDATE venta_lente SET
-                    tipo_lente = ?, marca = ?, fecha_venta = ?, precio_armazon = ?, estado = ?,
-                    rut_cliente = ?, tratamientos = ?, graduacion_esferica = ?, tipo_enfoque = ?,
-                    con_graduacion_medica = ?, tinte_cristal = ?
+        String sqlVenta = """
+                UPDATE venta_lente
+                SET tipo_lente = ?, marca = ?, fecha_venta = ?, precio_armazon = ?, estado = ?, rut_cliente = ?
                 WHERE codigo_venta = ?
                 """;
+        String sqlOptico = """
+                INSERT INTO lente_optico (codigo_venta, graduacion_esferica, tipo_enfoque, tratamientos)
+                VALUES (?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    graduacion_esferica = VALUES(graduacion_esferica),
+                    tipo_enfoque = VALUES(tipo_enfoque),
+                    tratamientos = VALUES(tratamientos)
+                """;
+        String sqlSol = """
+                INSERT INTO lente_sol (codigo_venta, tratamientos, con_graduacion_medica, tinte_cristal, graduacion_esferica, tipo_enfoque)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON DUPLICATE KEY UPDATE
+                    tratamientos = VALUES(tratamientos),
+                    con_graduacion_medica = VALUES(con_graduacion_medica),
+                    tinte_cristal = VALUES(tinte_cristal),
+                    graduacion_esferica = VALUES(graduacion_esferica),
+                    tipo_enfoque = VALUES(tipo_enfoque)
+                """;
+
         Connection conn = null;
         try {
             conn = ConnectionDB.obtenerConexion();
@@ -131,36 +175,49 @@ public class OpticaDAO implements IVentaDAO {
             guardarOActualizarCliente(conn, venta.getCliente());
 
             int filasAfectadas;
-            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            try (PreparedStatement ps = conn.prepareStatement(sqlVenta)) {
+                ps.setString(1, (venta instanceof LenteOptico) ? "OPTICO" : "SOL");
                 ps.setString(2, venta.getMarca());
-                ps.setString(3, venta.getFechaVenta());
+                ps.setDate(3, convertirFechaASql(venta.getFechaVenta()));
                 ps.setInt(4, venta.getPrecioArmazon());
                 ps.setString(5, venta.getEstado());
                 ps.setString(6, venta.getCliente().getRut());
-
-                if (venta instanceof LenteOptico optico) {
-                    ps.setString(1, "OPTICO");
-                    ps.setString(7, unirTratamientos(optico.getTratamientosOpticos()));
-                    ps.setDouble(8, optico.getGraduacionEsferica());
-                    ps.setString(9, optico.getTipoEnfoque());
-                    ps.setNull(10, Types.BOOLEAN);
-                    ps.setNull(11, Types.VARCHAR);
-                } else if (venta instanceof LenteSol sol) {
-                    ps.setString(1, "SOL");
-                    ps.setString(7, unirTratamientos(sol.getTratamientos()));
-                    ps.setBoolean(10, sol.isConGraduacionMedica());
-                    if (sol.isConGraduacionMedica()) {
-                        ps.setDouble(8, sol.getGraduacionEsferica());
-                        ps.setString(9, sol.getTipoEnfoque());
-                        ps.setString(11, sol.getTinteCristal());
-                    } else {
-                        ps.setNull(8, Types.DOUBLE);
-                        ps.setNull(9, Types.VARCHAR);
-                        ps.setNull(11, Types.VARCHAR);
-                    }
-                }
-                ps.setString(12, venta.getCodigoVenta());
+                ps.setString(7, venta.getCodigoVenta());
                 filasAfectadas = ps.executeUpdate();
+            }
+
+            if (venta instanceof LenteOptico optico) {
+                try (PreparedStatement psDel = conn.prepareStatement("DELETE FROM lente_sol WHERE codigo_venta = ?")) {
+                    psDel.setString(1, optico.getCodigoVenta());
+                    psDel.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sqlOptico)) {
+                    ps.setString(1, optico.getCodigoVenta());
+                    ps.setDouble(2, optico.getGraduacionEsferica());
+                    ps.setString(3, optico.getTipoEnfoque());
+                    ps.setString(4, unirTratamientos(optico.getTratamientosOpticos()));
+                    ps.executeUpdate();
+                }
+            } else if (venta instanceof LenteSol sol) {
+                try (PreparedStatement psDel = conn.prepareStatement("DELETE FROM lente_optico WHERE codigo_venta = ?")) {
+                    psDel.setString(1, sol.getCodigoVenta());
+                    psDel.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement(sqlSol)) {
+                    ps.setString(1, sol.getCodigoVenta());
+                    ps.setString(2, unirTratamientos(sol.getTratamientos()));
+                    ps.setBoolean(3, sol.isConGraduacionMedica());
+                    if (sol.isConGraduacionMedica()) {
+                        ps.setString(4, sol.getTinteCristal());
+                        ps.setDouble(5, sol.getGraduacionEsferica());
+                        ps.setString(6, sol.getTipoEnfoque());
+                    } else {
+                        ps.setNull(4, Types.VARCHAR);
+                        ps.setNull(5, Types.DECIMAL);
+                        ps.setNull(6, Types.VARCHAR);
+                    }
+                    ps.executeUpdate();
+                }
             }
 
             conn.commit();
@@ -193,9 +250,15 @@ public class OpticaDAO implements IVentaDAO {
     public List<VentaLente> obtenerTodos() throws SQLException {
         List<VentaLente> lista = new ArrayList<>();
         String sql = """
-                SELECT v.*, c.nombre, c.apellido_p, c.apellido_m, c.telefono, c.prevision
+                SELECT v.codigo_venta, v.tipo_lente, v.marca, v.fecha_venta, v.precio_armazon, v.estado, v.rut_cliente,
+                       c.nombre, c.apellido_p, c.apellido_m, c.telefono, c.prevision,
+                       lo.graduacion_esferica AS opt_grad, lo.tipo_enfoque AS opt_enfoque, lo.tratamientos AS opt_trat,
+                       ls.tratamientos AS sol_trat, ls.con_graduacion_medica, ls.tinte_cristal,
+                       ls.graduacion_esferica AS sol_grad, ls.tipo_enfoque AS sol_enfoque
                 FROM venta_lente v
                 INNER JOIN cliente c ON v.rut_cliente = c.rut
+                LEFT JOIN lente_optico lo ON v.codigo_venta = lo.codigo_venta
+                LEFT JOIN lente_sol ls ON v.codigo_venta = ls.codigo_venta
                 """;
         Connection conn = null;
         try {
@@ -216,27 +279,26 @@ public class OpticaDAO implements IVentaDAO {
                     String codigo = rs.getString("codigo_venta");
                     String tipo = rs.getString("tipo_lente");
                     String marca = rs.getString("marca");
-                    String fecha = rs.getString("fecha_venta");
+                    String fecha = convertirFechaAUI(rs.getDate("fecha_venta"));
                     int precio = rs.getInt("precio_armazon");
                     String estado = rs.getString("estado");
-                    List<String> tratamientos = separarTratamientos(rs.getString("tratamientos"));
 
                     VentaLente venta;
                     if ("OPTICO".equalsIgnoreCase(tipo)) {
                         venta = new LenteOptico(
                                 codigo, marca, fecha, precio, cliente,
-                                rs.getDouble("graduacion_esferica"),
-                                rs.getString("tipo_enfoque"),
-                                tratamientos
+                                rs.getDouble("opt_grad"),
+                                rs.getString("opt_enfoque"),
+                                separarTratamientos(rs.getString("opt_trat"))
                         );
                     } else {
                         boolean conGrad = rs.getBoolean("con_graduacion_medica");
                         venta = new LenteSol(
                                 codigo, marca, fecha, precio, cliente,
-                                tratamientos,
+                                separarTratamientos(rs.getString("sol_trat")),
                                 conGrad,
-                                conGrad ? rs.getDouble("graduacion_esferica") : 0.0,
-                                conGrad ? rs.getString("tipo_enfoque") : null,
+                                conGrad ? rs.getDouble("sol_grad") : 0.0,
+                                conGrad ? rs.getString("sol_enfoque") : null,
                                 rs.getString("tinte_cristal")
                         );
                     }

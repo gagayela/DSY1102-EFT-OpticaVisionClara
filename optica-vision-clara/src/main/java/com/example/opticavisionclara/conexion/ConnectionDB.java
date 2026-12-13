@@ -8,7 +8,7 @@ public class ConnectionDB {
 
     private static final String URL = "jdbc:mysql://localhost:3306/optica_vision_clara?useSSL=false&serverTimezone=America/Santiago";
     private static final String USER = "root";
-    private static final String PASSWORD = ""; // Cambia por tu clave de MySQL si tienes
+    private static final String PASSWORD = "root";
 
     public static Connection obtenerConexion() throws SQLException {
         return DriverManager.getConnection(URL, USER, PASSWORD);
